@@ -467,6 +467,7 @@ class LotteryDraw(BaseSign):
     活动页面、接口结构每年基本一致，仅活动名与 activityKey 会变化：
     - 任务通过 jumpUrl 中的 blindBox 关键字自动匹配，无需按年份新增类
     - 新活动若更换了页面路径，只需调整 PATHNAME_SIGN_UP / PATHNAME_LOTTERY
+    - 请求走 api-alpha 域名，使用登录维护的 miui_vip_a 会话，Cookie 失效会自动重新登录
     """
 
     NAME = "参与新年活动，获得精彩好礼"
@@ -478,7 +479,7 @@ class LotteryDraw(BaseSign):
         "ref": "vipAccountShortcut",
         "pathname": "/mio/blindBox/lottery",
         "version": "dev.260106",
-        "miui_vip_ph": "{miui_vip_ph}",
+        "miui_vip_a_ph": "{miui_vip_a_ph}",
     }
 
     PATHNAME_SIGN_UP = "/mio/blindBox/signUp"
@@ -515,21 +516,17 @@ class LotteryDraw(BaseSign):
         if match:
             self.activity_key = match.group(1)
 
-    def _ph_name(self) -> str:
-        """当前 H5 盲盒接口使用 miui_vip_ph，旧版 Cookie 只有 miui_vip_a_ph"""
-        return (
-            "miui_vip_ph"
-            if self.cookies.get("miui_vip_ph")
-            else "miui_vip_a_ph"
-        )
+    def _log_cookie_invalid(self):
+        """Cookie 失效提示（登录会自动刷新 miui_vip_a 会话）"""
+        log.error(f"{self.name}失败: Cookie 无效")
 
-    def _headers(self) -> Dict[str, str]:
-        """盲盒接口域名为 api.vip.miui.com，需覆盖基类的 Host/Origin"""
-        headers = self.headers.copy()
-        headers["Host"] = "api.vip.miui.com"
-        headers["Origin"] = "https://web.vip.miui.com"
-        headers["Referer"] = "https://web.vip.miui.com/"
-        return headers
+    def _ph_name(self) -> str:
+        """alpha 域名校验 miui_vip_a 会话；没有该 Cookie 时退回 miui_vip_ph"""
+        return (
+            "miui_vip_a_ph"
+            if self.cookies.get("miui_vip_a_ph")
+            else "miui_vip_ph"
+        )
 
     def _prepare_params(self, pathname: str = PATHNAME_LOTTERY) -> Dict[str, str]:
         """构造请求参数"""
@@ -559,7 +556,7 @@ class LotteryDraw(BaseSign):
             data.update({key: value for key, value in fields.items() if value})
         boundary = f'----WebKitFormBoundaryZ{get_random_chars_as_string(16, "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")}'
         encoder = MultipartEncoder(fields=data, boundary=boundary)
-        headers = self._headers()
+        headers = self.headers.copy()
         headers["Content-Type"] = encoder.content_type
         return post(
             url,
@@ -582,9 +579,7 @@ class LotteryDraw(BaseSign):
                     log.debug(response.text)
                     api_data = ApiResultHandler(response.json())
                     if api_data.status == 401:
-                        log.error(
-                            f"{self.name}报名失败: Cookie 无效或缺少 miui_vip_ph 会话"
-                        )
+                        self._log_cookie_invalid()
                         return False
                     if api_data.success:
                         if api_data.data is False:
@@ -636,14 +631,12 @@ class LotteryDraw(BaseSign):
                         self.URL_ALREADY_SIGN_UP,
                         params=self._prepare_params(self.PATHNAME_SIGN_UP),
                         cookies=self.cookies,
-                        headers=self._headers(),
+                        headers=self.headers,
                     )
                     log.debug(response.text)
                     sign_up_data = ApiResultHandler(response.json())
                     if sign_up_data.status == 401:
-                        log.error(
-                            f"{self.name}失败: Cookie 无效或缺少 miui_vip_ph 会话"
-                        )
+                        self._log_cookie_invalid()
                         return False, "cookie"
                     if not sign_up_data.success:
                         log.error(f"{self.name}检查报名状态失败：{sign_up_data.message}")
@@ -662,7 +655,7 @@ class LotteryDraw(BaseSign):
                         self.URL_PAGE,
                         params=self._prepare_params(self.PATHNAME_LOTTERY),
                         cookies=self.cookies,
-                        headers=self._headers(),
+                        headers=self.headers,
                     )
                     log.debug(response.text)
                     page_data = ApiResultHandler(response.json())
