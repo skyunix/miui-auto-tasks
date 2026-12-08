@@ -113,7 +113,7 @@ class Account:
         self.WxSign = WxSign
         """微信小程序签到，启用功能意味着你愿意自行承担相关风险"""
         self.LotteryDraw = LotteryDraw
-        """2026夏日感恩回馈大抽奖，启用功能意味着你愿意自行承担相关风险"""
+        """通用盲盒抽奖活动（新年活动等），启用功能意味着你愿意自行承担相关风险"""
 
     def _password(self, password: str):
         if len(password) == 32:

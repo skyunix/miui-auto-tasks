@@ -69,7 +69,12 @@ def main():
                                 if task_obj == CheckIn
                                 else None
                             )
-                            status, reason = task_obj(account, token).sign()
+                            status, reason = task_obj(
+                                account,
+                                token,
+                                name=task.name,
+                                jump_url=task.jump_url,
+                            ).sign()
                             if not status and reason == "cookie":
                                 log.warning(
                                     f"任务{task.name}上报 Cookie 失效，跳过该任务继续后续"

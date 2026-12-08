@@ -82,6 +82,8 @@ class DailyTasksResult(NamedTuple):
     showType: bool
     """任务状态"""
     desc: Optional[str]
+    jump_url: str = ""
+    """任务跳转链接，用于按活动链接匹配任务实现"""
     """任务描述"""
 
 
